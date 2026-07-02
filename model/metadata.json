@@ -1,0 +1,41 @@
+{
+  "modelo": "RandomForestClassifier",
+  "features": [
+    "hora_decimal",
+    "dia_semana",
+    "mes",
+    "minutos_retraso",
+    "distancia_empresa",
+    "intentos",
+    "antiguedad",
+    "promedio_retraso_usuario",
+    "promedio_distancia_usuario",
+    "porcentaje_asistencia",
+    "porcentaje_retrasos",
+    "porcentaje_denegados",
+    "retrasos_ultimos_30",
+    "distancia_promedio_30",
+    "retraso_std",
+    "intentos_promedio"
+  ],
+  "umbral_decision": 0.5,
+  "metricas_test": {
+    "precision": 0.9957983193277311,
+    "recall": 0.9330708661417323,
+    "f1": 0.9634146341463414,
+    "roc_auc": 0.9991728567782125
+  },
+  "tasa_anomalia_entrenamiento": 0.04953391317914115,
+  "cold_start_defaults": {
+    "promedio_retraso_usuario": 5.06,
+    "promedio_distancia_usuario": 79.14,
+    "porcentaje_asistencia": 0.86,
+    "porcentaje_retrasos": 0.11,
+    "porcentaje_denegados": 0.02,
+    "retraso_std": 8.05,
+    "intentos_promedio": 1.11,
+    "retrasos_ultimos_30": 2.0,
+    "distancia_promedio_30": 16.34
+  },
+  "tolerancia_minutos_default": 10
+}

@@ -1,0 +1,34 @@
+// Agrega esto a tu schema.prisma (backend Node) y corre:
+//   npx prisma migrate dev --name agregar_anomalias_detectadas
+//
+// La API de FastAPI también la crea sola si no existe (ver database.py -> ensure_anomalias_table),
+// pero es mejor tenerla versionada en tu schema de Prisma como el resto de tus tablas,
+// para que Node (y tu futura sección "Anomalías" en Angular) pueda leerla con Prisma normalmente.
+
+model anomalias_detectadas {
+  id_anomalia     BigInt   @id @default(autoincrement())
+  id_asistencia   BigInt   @unique
+  id_usuario      BigInt
+  id_institucion  BigInt
+  es_anomalia     Boolean
+  score           Float
+  tipo_probable   String?
+  fecha_deteccion DateTime @default(now())
+
+  usuario     usuarios      @relation(fields: [id_usuario], references: [id_usuario])
+  institucion instituciones @relation(fields: [id_institucion], references: [id_institucion])
+
+  @@index([id_institucion, fecha_deteccion])
+}
+
+// No olvides agregar las relaciones inversas en los modelos existentes:
+//
+// model usuarios {
+//   ...
+//   anomalias anomalias_detectadas[]
+// }
+//
+// model instituciones {
+//   ...
+//   anomalias anomalias_detectadas[]
+// }

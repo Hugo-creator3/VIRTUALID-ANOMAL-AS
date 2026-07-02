@@ -1,0 +1,18 @@
+[
+  "hora_decimal",
+  "dia_semana",
+  "mes",
+  "minutos_retraso",
+  "distancia_empresa",
+  "intentos",
+  "antiguedad",
+  "promedio_retraso_usuario",
+  "promedio_distancia_usuario",
+  "porcentaje_asistencia",
+  "porcentaje_retrasos",
+  "porcentaje_denegados",
+  "retrasos_ultimos_30",
+  "distancia_promedio_30",
+  "retraso_std",
+  "intentos_promedio"
+]
