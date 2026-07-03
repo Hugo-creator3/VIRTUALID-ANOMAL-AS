@@ -129,20 +129,72 @@ def compute_features(
     }
 
 
-def explicar_anomalia(features: dict, institucion_geo: dict, tolerancia_minutos: int) -> str | None:
+def generar_explicacion(features: dict, institucion_geo: dict, tolerancia_minutos: int) -> dict:
     """
-    Heurística simple y barata para sugerir un 'tipo probable' de anomalía,
-    útil para mostrar algo más informativo que solo un score en el panel de Angular.
-    No es parte del modelo, es solo una capa de interpretabilidad basada en reglas.
+    Genera una explicación breve en español de por qué un check-in se considera anómalo,
+    basada en cuáles de las 16 features se salen de lo esperado (por reglas, no por el modelo
+    en sí — el Random Forest no es directamente interpretable de forma barata, así que esto
+    es una capa de interpretabilidad adicional pensada para que el admin entienda el motivo
+    sin tener que leer un score).
+
+    Regresa {"tipo_probable": str, "explicacion": str}. Puede combinar varias razones si
+    aplica más de una (ej. geo-spoofing Y horario atípico al mismo tiempo).
     """
-    if features["distancia_empresa"] > institucion_geo["radio_metros"] * 3:
-        return "geo_spoofing"
-    if features["distancia_empresa"] > institucion_geo["radio_metros"]:
-        return "fuera_de_radio"
-    if features["hora_decimal"] < 5 or features["hora_decimal"] > 21:
-        return "horario_atipico"
-    if features["intentos"] >= 4:
-        return "intentos_excesivos"
-    if features["minutos_retraso"] > tolerancia_minutos * 3:
-        return "retraso_severo"
-    return "patron_inusual"
+    razones = []
+    tipo_principal = None
+
+    radio = institucion_geo["radio_metros"]
+    dist = features["distancia_empresa"]
+
+    if dist > radio * 3:
+        razones.append(
+            f"Se registró a {dist / 1000:.1f} km de la institución, muy por fuera del radio "
+            f"permitido de {radio} m — posible ubicación falsificada."
+        )
+        tipo_principal = tipo_principal or "geo_spoofing"
+    elif dist > radio:
+        razones.append(
+            f"Se registró a {dist:.0f} m de la institución, fuera del radio permitido de {radio} m."
+        )
+        tipo_principal = tipo_principal or "fuera_de_radio"
+
+    hora = features["hora_decimal"]
+    if hora < 5 or hora > 21:
+        hh = int(hora)
+        mm = int(round((hora % 1) * 60))
+        razones.append(f"El check-in ocurrió a las {hh:02d}:{mm:02d}, un horario muy fuera de lo habitual.")
+        tipo_principal = tipo_principal or "horario_atipico"
+
+    intentos = features["intentos"]
+    if intentos >= 4:
+        razones.append(f"Se registraron {intentos} intentos de check-in, muy por encima de lo normal (1-2).")
+        tipo_principal = tipo_principal or "intentos_excesivos"
+
+    retraso = features["minutos_retraso"]
+    if retraso > tolerancia_minutos * 3:
+        razones.append(
+            f"Llegó con {retraso:.0f} minutos de retraso, muy por encima de su promedio "
+            f"habitual (~{features['promedio_retraso_usuario']:.0f} min)."
+        )
+        tipo_principal = tipo_principal or "retraso_severo"
+
+    # Si ninguna regla "dura" aplicó pero el modelo igual lo marcó como anómalo,
+    # comparamos contra el propio historial del usuario (desviación tipo z-score)
+    if not razones and features["retraso_std"] > 0:
+        z = (retraso - features["promedio_retraso_usuario"]) / (features["retraso_std"] + 1e-6)
+        if abs(z) > 2.5:
+            razones.append(
+                "El horario de llegada se desvía significativamente del patrón habitual de este usuario."
+            )
+
+    if not razones:
+        razones.append(
+            "El modelo detectó una combinación inusual de factores (horario, ubicación e historial) "
+            "que no coincide con el comportamiento habitual del usuario."
+        )
+        tipo_principal = tipo_principal or "patron_inusual"
+
+    return {
+        "tipo_probable": tipo_principal or "patron_inusual",
+        "explicacion": " ".join(razones),
+    }
