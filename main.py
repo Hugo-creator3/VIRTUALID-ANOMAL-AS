@@ -22,6 +22,7 @@ from pydantic import BaseModel
 
 import database
 import features as feat
+from fastapi.middleware.cors import CORSMiddleware
 
 BASE_DIR = Path(__file__).parent
 MODEL_DIR = BASE_DIR / "model"
@@ -30,6 +31,18 @@ API_SECRET_KEY = os.getenv("API_SECRET_KEY", "changeme_shared_secret")
 
 app = FastAPI(title="VIRTUALID - Anomaly Detection API", version="1.0.0")
 
+# Configuración de CORS
+origins = [
+    "http://localhost:4200",  # Tu frontend local
+    "https://tu-dominio-de-produccion.com", # Si ya tienes un dominio para el front
+]
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,       # Lista de orígenes permitidos
+    allow_credentials=True,
+    allow_methods=["*"],         # Permitir todos los métodos (GET, POST, etc.)
+    allow_headers=["*"],         # Permitir todas las cabeceras (incluyendo tu X-API-KEY)
+)
 # --- Carga del modelo y metadata al arrancar (una sola vez, no en cada request) ---
 rf_model = joblib.load(MODEL_DIR / "random_forest_anomalias.joblib")
 with open(MODEL_DIR / "features.json") as f:
