@@ -59,6 +59,7 @@ def ensure_anomalias_table():
                 es_anomalia BOOLEAN NOT NULL,
                 score DOUBLE PRECISION NOT NULL,
                 tipo_probable TEXT,
+                explicacion TEXT,
                 fecha_deteccion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
             )
         """
@@ -72,11 +73,16 @@ def ensure_anomalias_table():
                 es_anomalia BOOLEAN NOT NULL,
                 score DOUBLE PRECISION NOT NULL,
                 tipo_probable TEXT,
+                explicacion TEXT,
                 fecha_deteccion TIMESTAMP NOT NULL DEFAULT NOW()
             )
         """
     with _engine.begin() as conn:
         conn.execute(text(ddl))
+        # Migración segura para tablas creadas ANTES de agregar 'explicacion'
+        # (idempotente: no hace nada si la columna ya existe)
+        if not es_sqlite:
+            conn.execute(text("ALTER TABLE anomalias_detectadas ADD COLUMN IF NOT EXISTS explicacion TEXT"))
 
 
 def get_asistencia(id_asistencia: int) -> dict | None:
@@ -159,33 +165,38 @@ def get_historial_usuario(id_usuario: int, antes_de: datetime, id_actual: int, l
 
 
 def guardar_resultado(id_asistencia: int, id_usuario: int, id_institucion: int,
-                       es_anomalia: bool, score: float, tipo_probable: str | None):
+                       es_anomalia: bool, score: float, tipo_probable: str | None,
+                       explicacion: str | None = None):
     with _engine.begin() as conn:
         if _engine.url.get_backend_name() == "sqlite":
             conn.execute(text("""
                 INSERT INTO anomalias_detectadas
-                    (id_asistencia, id_usuario, id_institucion, es_anomalia, score, tipo_probable, fecha_deteccion)
-                VALUES (:id_asistencia, :id_usuario, :id_institucion, :es_anomalia, :score, :tipo_probable, CURRENT_TIMESTAMP)
+                    (id_asistencia, id_usuario, id_institucion, es_anomalia, score, tipo_probable, explicacion, fecha_deteccion)
+                VALUES (:id_asistencia, :id_usuario, :id_institucion, :es_anomalia, :score, :tipo_probable, :explicacion, CURRENT_TIMESTAMP)
                 ON CONFLICT (id_asistencia) DO UPDATE SET
                     es_anomalia = excluded.es_anomalia,
                     score = excluded.score,
                     tipo_probable = excluded.tipo_probable,
+                    explicacion = excluded.explicacion,
                     fecha_deteccion = CURRENT_TIMESTAMP
             """), {
                 "id_asistencia": id_asistencia, "id_usuario": id_usuario, "id_institucion": id_institucion,
                 "es_anomalia": es_anomalia, "score": score, "tipo_probable": tipo_probable,
+                "explicacion": explicacion,
             })
         else:
             conn.execute(text("""
                 INSERT INTO anomalias_detectadas
-                    (id_asistencia, id_usuario, id_institucion, es_anomalia, score, tipo_probable, fecha_deteccion)
-                VALUES (:id_asistencia, :id_usuario, :id_institucion, :es_anomalia, :score, :tipo_probable, NOW())
+                    (id_asistencia, id_usuario, id_institucion, es_anomalia, score, tipo_probable, explicacion, fecha_deteccion)
+                VALUES (:id_asistencia, :id_usuario, :id_institucion, :es_anomalia, :score, :tipo_probable, :explicacion, NOW())
                 ON CONFLICT (id_asistencia) DO UPDATE SET
                     es_anomalia = EXCLUDED.es_anomalia,
                     score = EXCLUDED.score,
                     tipo_probable = EXCLUDED.tipo_probable,
+                    explicacion = EXCLUDED.explicacion,
                     fecha_deteccion = NOW()
             """), {
                 "id_asistencia": id_asistencia, "id_usuario": id_usuario, "id_institucion": id_institucion,
                 "es_anomalia": es_anomalia, "score": score, "tipo_probable": tipo_probable,
+                "explicacion": explicacion,
             })

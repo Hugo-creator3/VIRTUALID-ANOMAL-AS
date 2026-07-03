@@ -19,10 +19,10 @@ import joblib
 import numpy as np
 from fastapi import FastAPI, Header, HTTPException, Depends
 from pydantic import BaseModel
+from fastapi.middleware.cors import CORSMiddleware
 
 import database
 import features as feat
-from fastapi.middleware.cors import CORSMiddleware
 
 BASE_DIR = Path(__file__).parent
 MODEL_DIR = BASE_DIR / "model"
@@ -72,6 +72,7 @@ class PrediccionResponse(BaseModel):
     es_anomalia: bool
     score: float
     tipo_probable: Optional[str] = None
+    explicacion: Optional[str] = None
 
 
 @app.get("/health")
@@ -138,7 +139,12 @@ def predict(id_asistencia: int, _auth=Depends(verificar_api_key)):
     score = float(rf_model.predict_proba(vector)[0, 1])
     es_anomalia = score >= UMBRAL_DECISION
 
-    tipo_probable = feat.explicar_anomalia(features_dict, institucion_geo, tolerancia) if es_anomalia else None
+    tipo_probable = None
+    explicacion = None
+    if es_anomalia:
+        resultado_explicacion = feat.generar_explicacion(features_dict, institucion_geo, tolerancia)
+        tipo_probable = resultado_explicacion["tipo_probable"]
+        explicacion = resultado_explicacion["explicacion"]
 
     database.guardar_resultado(
         id_asistencia=id_asistencia,
@@ -147,6 +153,7 @@ def predict(id_asistencia: int, _auth=Depends(verificar_api_key)):
         es_anomalia=es_anomalia,
         score=score,
         tipo_probable=tipo_probable,
+        explicacion=explicacion,
     )
 
     return PrediccionResponse(
@@ -156,4 +163,5 @@ def predict(id_asistencia: int, _auth=Depends(verificar_api_key)):
         es_anomalia=es_anomalia,
         score=round(score, 4),
         tipo_probable=tipo_probable,
+        explicacion=explicacion,
     )
